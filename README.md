@@ -21,7 +21,23 @@ The drum pads are ignored.
 
 No Akai handy? Click the on-screen keys, or type `A W S E D F T G Y H U J K`.
 
-## Add your own song
+## Upload sheet music
+Click **Upload sheet music** (or drag a file onto the page), pick which hands to play, then press **Play it**.
+
+| File | Works? |
+|---|---|
+| MusicXML: `.mxl`, `.musicxml`, `.xml` | Yes, best |
+| MIDI: `.mid`, `.midi` | Yes |
+| PDF or photo | No, convert it first |
+| MuseScore `.mscz` | Export as MusicXML first |
+
+- **MuseScore:** File → Export → MusicXML.
+- **PDF:** [Audiveris](https://github.com/Audiveris/audiveris) is a free PC program that converts it to MusicXML. Check the result, as it can misread notes.
+
+Songs wider than 25 keys are moved by octaves to fit, so some notes may sound higher or lower than written.
+Uploads are saved in your browser on that device only.
+
+## Add your own song by typing
 In `index.html`, find `SECTIONS` and add a line like:
 
 ```js

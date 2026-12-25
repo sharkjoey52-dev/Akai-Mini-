@@ -30,6 +30,16 @@
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
   #done { display: none; position: absolute; inset: 0; background: rgba(10,8,25,.85); flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; }
   #done .stars { font-size: 56px; color: #ffd166; }
+  dialog { margin: auto; width: min(440px, 92vw); padding: 20px; border: 0; border-radius: 14px; background: #221f42; color: inherit; }
+  dialog::backdrop { background: rgba(10,8,25,.8); }
+  dialog h2 { margin-bottom: 12px; }
+  #uploadName { width: 100%; font: inherit; padding: 8px; border-radius: 8px; border: 0; margin: 4px 0 12px; }
+  #uploadLines label { display: block; padding: 4px 0; }
+  #uploadError { color: #ff8b9b; margin: 8px 0; }
+  .actions { display: flex; gap: 8px; margin-top: 14px; }
+  .item { display: flex; flex-direction: column; gap: 4px; }
+  .item .card { flex: 1; }
+  .del { font-size: 12px; padding: 4px; background: transparent; color: #b7b1e8; }
 </style>
 </head>
 <body>
@@ -37,10 +47,22 @@
 <div id="home">
   <header>
     <h1>🎹 Akai Keys</h1>
-    <div><span id="status">No keyboard yet</span> <button id="connect">Connect Akai</button></div>
+    <div><span id="status">No keyboard yet</span> <button id="connect">Connect Akai</button> <button id="upload" class="on">⬆ Upload sheet music</button></div>
   </header>
   <div id="menu"></div>
+  <input type="file" id="file" hidden accept=".musicxml,.xml,.mxl,.mid,.midi,.pdf,.mscz">
 </div>
+
+<dialog id="uploadBox">
+  <h2>Upload sheet music</h2>
+  <p id="uploadError"></p>
+  <div id="uploadForm">
+    <label>Name<input id="uploadName"></label>
+    <p>Which lines do you want to play?</p>
+    <div id="uploadLines"></div>
+  </div>
+  <div class="actions"><button id="uploadSave" class="on">Play it</button> <button id="uploadCancel">Cancel</button></div>
+</dialog>
 
 <div id="game">
   <div id="bar">
@@ -199,9 +221,11 @@ let right = 0, wrong = 0, message = "", messageUntil = 0, lastClick = 0;
 const held = new Set(), stepHits = new Set(), flashes = new Map();
 const LOW = 48, HIGH = 72;
 
+// Uploaded songs already have steps; built-in ones are parsed from text
+const getData = s => s.steps ? { steps: s.steps.map(x => ({ beat: x.beat, dur: x.dur, notes: [...x.notes], state: "" })), length: s.length, bars: s.bars } : parse(s.notes);
 function say(text) { message = text; messageUntil = performance.now() + 1500; }
 function loadSong(s) {
-  song = s; data = parse(s.notes);
+  song = s;
   $("home").style.display = "none"; $("game").style.display = "flex";
   $("title").textContent = s.name;
   restart(); resize();
@@ -209,7 +233,7 @@ function loadSong(s) {
 }
 function restart() {
   voices.forEach((_, m) => stopTone(m));
-  data = parse(song.notes); index = 0; right = 0; wrong = 0; demo = false;
+  data = getData(song); index = 0; right = 0; wrong = 0; demo = false;
   stepHits.clear(); flashes.clear();
   beat = mode === "play" ? -4 : 0; // four click count-in
   lastClick = -5;
@@ -333,7 +357,9 @@ function draw(now) {
 }
 // Staff position: one step per letter name (C=0 ... B=6) per octave.
 const LETTER = { C:0, D:1, E:2, F:3, G:4, A:5, B:6 };
-const stepOf = m => (Math.floor(m / 12) - 1) * 7 + LETTER[nameOf(m)[0]];
+const FLATS = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
+const spell = m => song.flats ? FLATS[m % 12] : nameOf(m).replace("#", "♯");
+const stepOf = m => (Math.floor(m / 12) - 1) * 7 + LETTER[spell(m)[0]];
 function drawStaff(top) {
   ctx.fillStyle = "#fbfaff"; ctx.fillRect(0, 0, W, top);
   const gap = Math.min(top / 17, 22); // distance between staff lines
@@ -347,6 +373,10 @@ function drawStaff(top) {
   const playX = Math.max(110, W * 0.22), px = Math.max(70, W / 11);
   ctx.fillStyle = "rgba(124,92,255,.15)";
   ctx.fillRect(playX - gap, yOf(40), gap * 2, yOf(16) - yOf(40));
+  for (const bar of data.bars || []) {
+    const x = playX + (bar - beat) * px - gap * 2;
+    if (x > 60 && x < W) { line(x, yOf(38), x, yOf(30), "#999"); line(x, yOf(26), x, yOf(18), "#999"); }
+  }
   data.steps.forEach((s, i) => {
     const x = playX + (s.beat - beat) * px;
     if (x < 60 || x > W + 30) return;
@@ -364,8 +394,9 @@ function drawStaff(top) {
       s.dur >= 2 ? ctx.stroke() : ctx.fill();
       if (s.dur < 4) line(x + gap * 0.65, y, x + gap * 0.65, y - gap * 2.8, fill, 2);
       if (s.dur < 1) line(x + gap * 0.65, y - gap * 2.8, x + gap * 1.5, y - gap * 1.8, fill, 3);
-      if (nameOf(m).includes("#")) text("♯", x - gap * 1.2, y, gap * 1.5, fill);
-      text(nameOf(m), x, y, gap * (nameOf(m).length > 1 ? 0.6 : 0.75), s.dur >= 2 ? fill : "#fff");
+      const label = spell(m);
+      if (label.length > 1) text(label[1], x - gap * 1.2, y, gap * 1.5, fill);
+      text(label, x, y, gap * (label.length > 1 ? 0.6 : 0.75), s.dur >= 2 ? fill : "#fff");
     }
   });
 }
@@ -381,7 +412,7 @@ function drawFalling(top) {
       const k = keys.find(k => k.m === m); if (!k) continue;
       ctx.fillStyle = s.state ? colour(s.state) : current ? "#ffd166" : k.black ? "#5a3fd1" : "#7c5cff";
       ctx.beginPath(); ctx.roundRect(k.x + 3, bottom - h, k.w - 6, h, 8); ctx.fill();
-      text(nameOf(m), k.x + k.w / 2, bottom - 14, 14, current ? "#222" : "#fff");
+      text(spell(m), k.x + k.w / 2, bottom - 14, 14, current ? "#222" : "#fff");
     }
   });
   line(0, top - 1, W, top - 1, "#ffd166", 2);
@@ -411,17 +442,22 @@ for (const type of ["pointerup", "pointercancel", "pointerleave"]) canvas.addEve
 const TYPING = "awsedftgyhujk"; // middle C upwards
 window.addEventListener("keydown", e => {
   const i = TYPING.indexOf(e.key.toLowerCase());
-  if (i >= 0 && !e.repeat && !e.ctrlKey && !e.metaKey) noteOn(60 + i);
+  if (e.target.tagName !== "INPUT" && i >= 0 && !e.repeat && !e.ctrlKey && !e.metaKey) noteOn(60 + i);
 });
 window.addEventListener("keyup", e => { const i = TYPING.indexOf(e.key.toLowerCase()); if (i >= 0) noteOff(60 + i); });
 
 // ---------- Buttons ----------
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const cardFor = s => `<button class="card" data-id="${s.id}"><b>${esc(s.name)}</b><span>${esc(s.tip)}</span><div class="stars">${"★".repeat(starsFor(s.id))}${"☆".repeat(3 - starsFor(s.id))}</div></button>`;
 function drawMenu() {
-  $("menu").innerHTML = SECTIONS.map(sec => `<h2>${sec.name}</h2><div class="grid">` + sec.songs.map(s =>
-    `<button class="card" data-id="${s.id}"><b>${s.name}</b><span>${s.tip}</span><div class="stars">${"★".repeat(starsFor(s.id))}${"☆".repeat(3 - starsFor(s.id))}</div></button>`
-  ).join("") + "</div>").join("");
+  const mine = typeof uploads !== "undefined" && uploads.length
+    ? `<h2>Your uploads</h2><div class="grid">` + uploads.map(s => `<div class="item">${cardFor(s)}<button class="del" data-del="${s.id}">Remove</button></div>`).join("") + "</div>"
+    : "";
+  $("menu").innerHTML = mine + SECTIONS.map(sec => `<h2>${sec.name}</h2><div class="grid">${sec.songs.map(cardFor).join("")}</div>`).join("");
 }
 $("menu").addEventListener("click", e => {
+  const del = e.target.closest(".del");
+  if (del) return confirm("Remove this song?") && removeUpload(del.dataset.del);
   const card = e.target.closest(".card"); if (!card) return;
   wake(); loadSong(ALL.find(s => s.id === card.dataset.id));
 });
@@ -452,5 +488,6 @@ document.querySelectorAll("button").forEach(b => b.addEventListener("click", () 
 drawMenu();
 connectMidi();
 </script>
+<script src="import.js"></script>
 </body>
 </html>
