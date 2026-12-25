@@ -36,9 +36,9 @@ Click **Upload sheet music** (or drag a file onto the page), pick which hands to
 - **MuseScore:** File → Export → MusicXML.
 
 ### PDFs and photos
-1. Upload the file to the [`scans` folder](https://github.com/sharkjoey52-dev/Akai-Mini-/upload/main/scans) and press **Commit changes**.
-2. Wait about 5 minutes. A GitHub Action reads it with [Audiveris](https://github.com/Audiveris/audiveris).
-3. Refresh the app. The song is under **From PDFs and photos**.
+1. In the app, press **Upload sheet music** and pick the PDF or photo.
+2. The first time only, paste a [GitHub token](https://github.com/settings/personal-access-tokens/new) limited to this repo with **Contents: Read and write**.
+3. Keep the window open. A GitHub Action reads it with [Audiveris](https://github.com/Audiveris/audiveris) and the song opens after a few minutes.
 
 Printed music works best; handwritten music won't. For photos, lay the page flat in good light and fill the frame.
 The reader can get notes wrong, so press **Listen** first. This repo is public, so anyone can see your uploads.

@@ -54,13 +54,25 @@
   </header>
   <pre id="midiLog" hidden style="max-width:860px;margin:0 auto;padding:12px;background:#221f42;border-radius:10px;white-space:pre-wrap">Tap ONE key once on your Akai, then send a screenshot of this box.</pre>
   <div id="menu"></div>
-  <input type="file" id="file" hidden accept=".musicxml,.xml,.mxl,.mid,.midi,.pdf,.mscz,.jpg,.jpeg,.png,.heic">
+  <input type="file" id="file" hidden accept=".musicxml,.xml,.mxl,.mid,.midi,.pdf,.mscz,image/*,.heic">
 </div>
 
 <dialog id="uploadBox">
   <h2>Upload sheet music</h2>
   <p id="uploadError"></p>
-  <p id="scanHelp" hidden><a href="https://github.com/sharkjoey52-dev/Akai-Mini-/upload/main/scans" target="_blank" rel="noopener">Upload it here</a>, press <b>Commit changes</b>, wait about 5 minutes, then refresh this app.</p>
+  <div id="scanSetup" hidden>
+    <p><b>One-time setup</b> so the app can send pictures to your GitHub:</p>
+    <ol style="margin:8px 0 8px 20px">
+      <li><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Make a GitHub token</a></li>
+      <li>Repository access: <b>Only select repositories</b> → <b>Akai-Mini-</b></li>
+      <li>Add permission <b>Contents</b>: <b>Read and write</b></li>
+      <li>Generate it, copy it, paste it here</li>
+    </ol>
+    <input id="token" type="password" autocomplete="off" placeholder="github_pat_…" style="width:100%;font:inherit;padding:8px;border-radius:8px;border:0">
+    <p style="font-size:13px;margin:8px 0">It's saved only in this browser. Your repo is public, so anyone can see the pictures you send.</p>
+    <button id="tokenSave" class="on">Save and read my picture</button>
+  </div>
+  <p id="scanStatus" hidden></p>
   <div id="uploadForm">
     <label>Name<input id="uploadName"></label>
     <p>Which lines do you want to play?</p>
@@ -514,7 +526,7 @@ function drawMenu() {
     ? `<h2>Your uploads</h2><div class="grid">` + uploads.map(s => `<div class="item">${cardFor(s)}<button class="del" data-del="${s.id}">Remove</button></div>`).join("") + "</div>"
     : "";
   const list = typeof scans !== "undefined" ? scans : [];
-  const read = `<h2>From PDFs and photos</h2><p><a href="https://github.com/sharkjoey52-dev/Akai-Mini-/upload/main/scans" target="_blank" rel="noopener">+ Add a PDF or photo</a></p><div class="grid">` + list.map(s => s.file
+  const read = `<h2>From PDFs and photos</h2><p><button class="addScan">+ Add a PDF or photo</button></p><div class="grid">` + list.map(s => s.file
     ? `<button class="card scan" data-file="${esc(s.file)}" data-name="${esc(s.name)}"><b>${esc(s.name)}</b><span>Tap to open</span></button>`
     : `<div class="card"><b>${esc(s.name)}</b><span>Couldn't read this one. Try a flatter, brighter picture.</span></div>`).join("") + "</div>";
   $("menu").innerHTML = mine + read + SECTIONS.map(sec => `<h2>${sec.name}</h2><div class="grid">${sec.songs.map(cardFor).join("")}</div>`).join("");
@@ -522,6 +534,7 @@ function drawMenu() {
 $("menu").addEventListener("click", e => {
   const del = e.target.closest(".del");
   if (del) return confirm("Remove this song?") && removeUpload(del.dataset.del);
+  if (e.target.closest(".addScan")) return $("file").click();
   const scan = e.target.closest(".scan");
   if (scan) return openScan(scan.dataset.file, scan.dataset.name);
   const card = e.target.closest("button.card"); if (!card) return;

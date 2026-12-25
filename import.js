@@ -246,14 +246,13 @@ let pending = null;
 async function openFile(file) {
   if (!file) return;
   $("uploadError").textContent = "";
-  $("scanHelp").hidden = true;
+  $("scanSetup").hidden = true;
+  $("scanStatus").hidden = true;
+  scanJob++; // forget any picture we were still waiting for
   pending = null;
   try {
     const ext = file.name.split(".").pop().toLowerCase();
-    if (["pdf", "png", "jpg", "jpeg", "heic"].includes(ext)) {
-      $("scanHelp").hidden = false;
-      throw new Error("PDFs and photos are read on GitHub. Note that your repo is public, so others can see the file.");
-    }
+    if (["pdf", "png", "jpg", "jpeg", "heic"].includes(ext)) return sendScan(file, ext);
     if (ext === "mscz") throw new Error("In MuseScore, use File → Export → MusicXML, then upload that.");
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (ext === "mid" || ext === "midi") pending = parseMidiFile(bytes);
@@ -301,6 +300,87 @@ $("uploadSave").onclick = () => {
     if (notes.length) { say(notes.join(" · ")); messageUntil += 4000; }
   } catch (e) { $("uploadError").textContent = e.message; }
 };
+// ---------- Send a picture to GitHub and wait for the song ----------
+const API = "https://api.github.com/repos/sharkjoey52-dev/Akai-Mini-/contents/";
+let scanJob = 0, waitingFile = null;
+const getToken = () => { try { return localStorage.getItem("gh-token") || ""; } catch (e) { return ""; } };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function github(path, options = {}, raw = false) {
+  return fetch(API + path, { cache: "no-store", ...options, headers: {
+    Authorization: "Bearer " + getToken(),
+    Accept: raw ? "application/vnd.github.raw+json" : "application/vnd.github+json",
+  } });
+}
+const toBase64 = file => new Promise((done, fail) => {
+  const reader = new FileReader();
+  reader.onload = () => done(reader.result.split(",")[1]);
+  reader.onerror = () => fail(new Error("Couldn't open that file."));
+  reader.readAsDataURL(file);
+});
+function showBox() {
+  $("uploadForm").hidden = true;
+  $("uploadSave").hidden = true;
+  if (!$("uploadBox").open) $("uploadBox").showModal();
+}
+function askToken(message) {
+  showBox();
+  $("uploadError").textContent = message || "";
+  $("scanStatus").hidden = true;
+  $("scanSetup").hidden = false;
+}
+async function sendScan(file, ext) {
+  waitingFile = file;
+  if (!getToken()) return askToken();
+  const job = ++scanJob;
+  const status = text => { $("scanStatus").hidden = false; $("scanStatus").textContent = text; };
+  showBox();
+  $("uploadError").textContent = "";
+  try {
+    if (file.size > 20e6) throw new Error("That file is too big. Keep it under 20 MB.");
+    const title = file.name.replace(/\.[^.]+$/, "").replace(/[^\p{L}\p{N} _-]+/gu, " ").trim() || "Song";
+    const name = `${title} ${Date.now().toString(36).slice(-4)}.${ext}`;
+    status("Sending your picture…");
+    const sent = await github("scans/" + encodeURIComponent(name), {
+      method: "PUT", body: JSON.stringify({ message: "Add " + name, content: await toBase64(file) }),
+    });
+    if ([401, 403, 404].includes(sent.status)) {
+      try { localStorage.removeItem("gh-token"); } catch (e) {}
+      return askToken("GitHub refused that token. Check it has Contents: Read and write on Akai-Mini-.");
+    }
+    if (!sent.ok) throw new Error("GitHub error " + sent.status + ". Try again in a minute.");
+
+    const began = Date.now();
+    while (Date.now() - began < 10 * 60000) {
+      status(`Reading the music… ${Math.round((Date.now() - began) / 1000)}s. This takes a few minutes, keep this open.`);
+      await sleep(8000);
+      if (job !== scanJob || !$("uploadBox").open) return;
+      const res = await github("songs/index.json", {}, true).catch(() => null);
+      if (!res?.ok) continue;
+      const found = (await res.json()).find(s => s.source === name);
+      if (!found) continue;
+      if (!found.file) throw new Error("Couldn't read the notes. Try a flatter, brighter, closer picture.");
+      const song = await github("songs/" + encodeURIComponent(found.file), {}, true);
+      if (!song.ok) continue;
+      await openFile(new File([await song.arrayBuffer()], "scan.mxl"));
+      if (pending) $("uploadName").value = title;
+      return;
+    }
+    throw new Error("It's taking too long. Look under From PDFs and photos later.");
+  } catch (e) {
+    if (job !== scanJob) return;
+    $("scanStatus").hidden = true;
+    $("uploadError").textContent = e.message;
+  }
+}
+$("tokenSave").onclick = () => {
+  const value = $("token").value.trim();
+  if (!value) return;
+  try { localStorage.setItem("gh-token", value); } catch (e) { return askToken("This browser won't save it. Turn off Incognito."); }
+  $("token").value = "";
+  $("scanSetup").hidden = true;
+  sendScan(waitingFile, waitingFile.name.split(".").pop().toLowerCase());
+};
+
 // Songs that GitHub read from PDFs and photos (see tools/read_scans.py)
 let scans = [];
 async function loadScans() {
