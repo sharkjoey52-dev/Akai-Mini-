@@ -23,9 +23,11 @@
   .card .stars { color: #ffd166; font-size: 18px; letter-spacing: 2px; }
   #game { display: none; flex-direction: column; height: 100vh; }
   #bar { display: flex; gap: 8px; align-items: center; padding: 10px 12px; flex-wrap: wrap; }
-  #title { font-weight: 700; margin-right: auto; }
+  #songPick { font-weight: 700; margin-right: auto; max-width: 240px; }
   #info { font-size: 14px; color: #b7b1e8; min-width: 120px; }
-  #speed { width: 90px; }
+  #tempo { width: 110px; vertical-align: middle; }
+  #tempoText { display: inline-block; min-width: 72px; font-size: 14px; }
+  [hidden] { display: none !important; }
   #stage { flex: 1; position: relative; min-height: 0; }
   canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
   #done { display: none; position: absolute; inset: 0; background: rgba(10,8,25,.85); flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; }
@@ -69,12 +71,19 @@
 <div id="game">
   <div id="bar">
     <button id="back">← Songs</button>
-    <span id="title"></span>
+    <select id="songPick" aria-label="Song"></select>
     <span id="info"></span>
-    <button id="modeLearn" class="on" title="The song waits until you play the right note">Learn</button>
-    <button id="modePlay" title="Play along in time">Play</button>
+    <button id="modeLearn" class="on" title="The song waits until you play the right note">Follow</button>
+    <button id="modePractice" title="Keeps time at your tempo and repeats">Practice</button>
+    <button id="modePlay" title="One go, scored with stars">Play</button>
     <select id="view"><option value="staff">Sheet music</option><option value="fall">Falling notes</option></select>
-    <label>Speed <input type="range" id="speed" min="40" max="130" value="100"></label>
+    <span><button id="slower" aria-label="Slower">−</button>
+      <input type="range" id="tempo" min="30" max="220" aria-label="Tempo">
+      <button id="faster" aria-label="Faster">+</button>
+      <span id="tempoText"></span></span>
+    <button id="metro" class="on" hidden>Metronome</button>
+    <button id="guide" hidden title="Plays the song softly with you">Guide notes</button>
+    <button id="loopSong" class="on" hidden>Repeat</button>
     <button id="demo">Listen</button>
     <button id="restart">Restart</button>
     <button id="sound" class="on">Sound</button>
@@ -219,6 +228,7 @@ function onMidi(e) {
 // ---------- Game ----------
 let song = null, data = null, mode = "learn", view = "staff";
 let index = 0, beat = 0, running = false, demo = false, last = 0;
+let metronome = true, guide = false, repeat = true;
 let right = 0, wrong = 0, message = "", messageUntil = 0, lastClick = 0;
 const held = new Set(), stepHits = new Set(), flashes = new Map();
 const LOW = 48, HIGH = 72;
@@ -229,15 +239,33 @@ function say(text) { message = text; messageUntil = performance.now() + 1500; }
 function loadSong(s) {
   song = s;
   $("home").style.display = "none"; $("game").style.display = "flex";
-  $("title").textContent = s.name;
+  $("songPick").replaceChildren(...ALL.map(x => new Option(x.name, x.id, false, x.id === s.id)));
+  let saved = 0;
+  try { saved = Number(localStorage.getItem("bpm-" + s.id)); } catch (e) {}
+  showTempo(saved || s.bpm);
   restart(); resize();
   if (!running) { running = true; last = performance.now(); requestAnimationFrame(loop); }
+}
+const tempo = () => Number($("tempo").value);
+function showTempo(bpm) {
+  $("tempo").value = bpm;
+  $("tempoText").textContent = tempo() + " BPM";
+}
+function setTempo(bpm) {
+  showTempo(bpm);
+  try { localStorage.setItem("bpm-" + song.id, tempo()); } catch (e) {}
+}
+// Practice mode: go round again with a fresh count-in
+function newRound() {
+  say(`Last round: ${right} of ${data.steps.length} notes`); messageUntil += 2000;
+  voices.forEach((_, m) => stopTone(m)); flashes.clear();
+  data = getData(song); right = 0; wrong = 0; beat = -4; lastClick = -5;
 }
 function restart() {
   voices.forEach((_, m) => stopTone(m));
   data = getData(song); index = 0; right = 0; wrong = 0; demo = false;
   stepHits.clear(); flashes.clear();
-  beat = mode === "play" ? -4 : 0; // four click count-in
+  beat = mode === "learn" ? 0 : -4; // four click count-in
   lastClick = -5;
   $("done").style.display = "none"; $("demo").classList.remove("on");
 }
@@ -261,7 +289,7 @@ function noteOn(midi, velocity = 0.7) {
       }
     } else mistake(midi, step.notes);
   } else {
-    const spb = 60 / (song.bpm * $("speed").value / 100);
+    const spb = 60 / tempo();
     const step = data.steps.find(s => !s.state && s.notes.includes(midi) && Math.abs(s.beat - beat) * spb < 0.3);
     if (!step) return mistake(midi, (data.steps.find(s => !s.state) || {}).notes || []);
     flashes.set(midi, "good");
@@ -286,7 +314,7 @@ function finish() {
   const stars = score >= 0.9 ? 3 : score >= 0.7 ? 2 : score >= 0.4 ? 1 : 0;
   if (stars > starsFor(song.id)) { try { localStorage.setItem("stars-" + song.id, stars); } catch (e) {} }
   $("doneStars").textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
-  $("doneText").textContent = Math.round(score * 100) + "%  ·  " + wrong + " wrong notes" + (mode === "learn" ? "  ·  now try Play mode!" : "");
+  $("doneText").textContent = Math.round(score * 100) + "%  ·  " + wrong + " wrong notes" + (mode === "learn" ? "  ·  now try Practice mode!" : "");
   $("done").style.display = "flex";
 }
 function starsFor(id) { try { return Number(localStorage.getItem("stars-" + id)) || 0; } catch (e) { return 0; } }
@@ -299,7 +327,7 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 function update(dt) {
-  const bps = song.bpm * $("speed").value / 100 / 60;
+  const bps = tempo() / 60;
   if (mode === "learn" && !demo) {
     const target = data.steps[index] ? data.steps[index].beat : data.length;
     beat += (target - beat) * Math.min(1, dt * 10); // glide to the next note and wait
@@ -309,7 +337,12 @@ function update(dt) {
   beat += dt * bps;
   if (!demo) {
     const whole = Math.floor(beat);
-    if (whole > lastClick) { lastClick = whole; click(whole < 0); }
+    if (whole > lastClick) { lastClick = whole; if (whole < 0 || metronome || mode === "play") click(whole < 0); }
+    if (mode === "practice" && guide) for (const s of data.steps) {
+      if (s.beat >= before && s.beat < beat) s.notes.forEach(n => startTone(n, 0.2));
+      const end = s.beat + s.dur * 0.9;
+      if (end >= before && end < beat) s.notes.forEach(n => held.has(n) || stopTone(n));
+    }
     for (const s of data.steps) if (!s.state && (beat - s.beat) / bps > 0.3) s.state = "bad";
   } else {
     for (const s of data.steps) {
@@ -319,7 +352,7 @@ function update(dt) {
     }
   }
   if (beat > data.length + 0.5) {
-    if (demo) restart(); else finish();
+    if (demo) restart(); else if (mode === "practice" && repeat) newRound(); else finish();
   }
 }
 
@@ -353,7 +386,7 @@ function draw(now) {
   const top = H * 0.66;
   view === "staff" ? drawStaff(top) : drawFalling(top);
   drawKeys();
-  if (mode === "play" && !demo && beat < 0) text(Math.ceil(-beat), W / 2, top / 2, 90, view === "staff" ? "#7c5cff" : "#fff");
+  if (mode !== "learn" && !demo && beat < 0) text(Math.ceil(-beat), W / 2, top / 2, 90, view === "staff" ? "#7c5cff" : "#fff");
   if (now < messageUntil) text(message, W / 2, 24, 18, view === "staff" ? "#2c2852" : "#ffd166");
   $("info").textContent = `${Math.min(right, data.steps.length)} / ${data.steps.length} notes`;
 }
@@ -472,11 +505,26 @@ $("menu").addEventListener("click", e => {
 function setMode(m) {
   mode = m;
   $("modeLearn").classList.toggle("on", m === "learn");
+  $("modePractice").classList.toggle("on", m === "practice");
   $("modePlay").classList.toggle("on", m === "play");
-  restart();
+  for (const id of ["metro", "guide", "loopSong"]) $(id).hidden = m !== "practice";
+  restart(); resize();
 }
 $("modeLearn").onclick = () => setMode("learn");
 $("modePlay").onclick = () => setMode("play");
+$("modePractice").onclick = () => setMode("practice");
+$("songPick").onchange = e => { e.target.blur(); loadSong(ALL.find(s => s.id === e.target.value)); };
+$("tempo").oninput = e => setTempo(e.target.value);
+$("tempo").onchange = e => e.target.blur();
+$("slower").onclick = () => setTempo(tempo() - 5);
+$("faster").onclick = () => setTempo(tempo() + 5);
+const toggle = (id, value) => { $(id).classList.toggle("on", value); return value; };
+$("metro").onclick = () => metronome = toggle("metro", !metronome);
+$("guide").onclick = () => {
+  guide = toggle("guide", !guide);
+  if (!guide) voices.forEach((_, m) => held.has(m) || stopTone(m));
+};
+$("loopSong").onclick = () => repeat = toggle("loopSong", !repeat);
 $("view").onchange = e => { view = e.target.value; e.target.blur(); };
 $("back").onclick = $("doneBack").onclick = toMenu;
 $("restart").onclick = $("again").onclick = restart;

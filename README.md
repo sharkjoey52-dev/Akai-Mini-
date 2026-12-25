@@ -10,8 +10,10 @@ Learn piano with an Akai MPK Mini plugged in over USB. It works like Simply Pian
 
 ## Features
 - 8 lessons plus Christmas and classic songs
-- **Learn** mode waits for the right note
-- **Play** mode keeps time with a metronome and scores you
+- **Follow** mode waits for you to play the right note
+- **Practice** mode keeps time at any tempo from 30 to 220 BPM and repeats, with optional metronome and guide notes
+- **Play** mode is one go, scored with stars
+- Switch songs from the list at the top; each song remembers its tempo
 - **Listen** plays the song first
 - Sheet music or falling notes
 - Stars are saved on your device

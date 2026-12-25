@@ -287,7 +287,11 @@ $("uploadSave").onclick = () => {
   try {
     const chosen = [...$("uploadLines").querySelectorAll("input:checked")].map(b => Number(b.value));
     const { song: made, shift, folded } = buildSong(pending, chosen, $("uploadName").value.trim() || "My song");
-    uploads.push(made); ALL.push(made);
+    const same = uploads.find(s => s.name === made.name);
+    if (same) {
+      made.id = same.id;
+      uploads[uploads.indexOf(same)] = made; ALL[ALL.indexOf(same)] = made;
+    } else { uploads.push(made); ALL.push(made); }
     const saved = saveUploads();
     $("uploadBox").close(); wake(); loadSong(made);
     const notes = [];
