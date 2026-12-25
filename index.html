@@ -49,9 +49,10 @@
 
 <div id="home">
   <header>
-    <h1>🎹 Akai Keys</h1>
-    <div><span id="status">No keyboard yet</span> <button id="connect">Connect Akai</button> <button id="upload" class="on">⬆ Upload sheet music</button></div>
+    <h1>🎹 Akai Keys <small style="font-size:12px;color:#b7b1e8">v5</small></h1>
+    <div><span id="status">No keyboard yet</span> <button id="connect">Connect Akai</button> <button id="midiTest">MIDI test</button> <button id="upload" class="on">⬆ Upload sheet music</button></div>
   </header>
+  <pre id="midiLog" hidden style="max-width:860px;margin:0 auto;padding:12px;background:#221f42;border-radius:10px;white-space:pre-wrap">Tap ONE key once on your Akai, then send a screenshot of this box.</pre>
   <div id="menu"></div>
   <input type="file" id="file" hidden accept=".musicxml,.xml,.mxl,.mid,.midi,.pdf,.mscz,.jpg,.jpeg,.png,.heic">
 </div>
@@ -217,8 +218,17 @@ async function connectMidi() {
     access.onstatechange = hook; hook();
   } catch (e) { setStatus("MIDI blocked. Allow it in the address bar.", false); }
 }
+const midiLines = [];
+let midiLast = 0;
 function onMidi(e) {
   const [status, note, velocity] = e.data;
+  if (status < 0xf0) { // show what the keyboard really sends, for the MIDI test box
+    const now = performance.now();
+    midiLines.push(`${e.target?.name || "?"}: ${[...e.data].join(" ")}  (+${Math.round(now - (midiLast || now))} ms)`);
+    midiLast = now;
+    if (midiLines.length > 12) midiLines.shift();
+    $("midiLog").textContent = midiLines.join("\n");
+  }
   const type = status & 0xf0, channel = status & 0x0f;
   if (channel === 9) return; // the drum pads use channel 10, so ignore them
   if (type === 0x90 && velocity > 0) noteOn(note, velocity / 127);
@@ -276,12 +286,14 @@ function toMenu() {
   drawMenu();
 }
 
-const lastPress = new Map();
+const lastPress = new Map(), lastRelease = new Map();
+let accepted = { midi: null, time: 0 }; // the last note that was marked right
 function noteOn(midi, velocity = 0.7) {
   // Count one press once. Some keyboards send each note twice (for example on two
   // MIDI ports), and a key that is still held down can't be pressed again.
   const now = performance.now();
-  const repeat = held.has(midi) || now - (lastPress.get(midi) ?? -1000) < 60;
+  const repeat = held.has(midi) || now - (lastPress.get(midi) ?? -1000) < 130
+    || now - (lastRelease.get(midi) ?? -1000) < 60;
   held.add(midi);
   if (repeat) return;
   lastPress.set(midi, now);
@@ -290,16 +302,21 @@ function noteOn(midi, velocity = 0.7) {
   if (mode === "learn") {
     const step = data.steps[index]; if (!step) return;
     if (step.notes.includes(midi)) {
+      accepted = { midi, time: now };
       stepHits.add(midi); flashes.set(midi, "good");
       if (step.notes.every(n => stepHits.has(n) && held.has(n))) {
         step.state = "good"; right++; index++; stepHits.clear();
         if (index >= data.steps.length) finish();
       }
-    } else mistake(midi, step.notes);
+    } else if (midi !== accepted.midi || now - accepted.time > 400) mistake(midi, step.notes); // an echo of the note you just got right is not a mistake
   } else {
     const spb = 60 / tempo();
     const step = data.steps.find(s => !s.state && s.notes.includes(midi) && Math.abs(s.beat - beat) * spb < 0.3);
-    if (!step) return mistake(midi, (data.steps.find(s => !s.state) || {}).notes || []);
+    if (!step) {
+      if (midi === accepted.midi && now - accepted.time < 400) return;
+      return mistake(midi, (data.steps.find(s => !s.state) || {}).notes || []);
+    }
+    accepted = { midi, time: now };
     flashes.set(midi, "good");
     (step.hit ||= new Set()).add(midi);
     if (step.notes.every(n => step.hit.has(n))) {
@@ -314,7 +331,7 @@ function mistake(midi, wanted) {
   if (near !== undefined) say("Right note, wrong octave: press OCTAVE " + (near > midi ? "UP" : "DOWN"));
   else say("That was " + nameOf(midi));
 }
-function noteOff(midi) { held.delete(midi); flashes.delete(midi); stopTone(midi); }
+function noteOff(midi) { lastRelease.set(midi, performance.now()); held.delete(midi); flashes.delete(midi); stopTone(midi); }
 
 function finish() {
   const total = data.steps.length;
@@ -546,6 +563,7 @@ $("sound").onclick = () => {
   if (soundOn) voices.forEach((_, m) => stopTone(m));
   soundOn = !soundOn; $("sound").classList.toggle("on", soundOn);
 };
+$("midiTest").onclick = () => { $("midiLog").hidden = !$("midiLog").hidden; };
 $("connect").onclick = () => { wake(); connectMidi(); };
 document.querySelectorAll("button").forEach(b => b.addEventListener("click", () => b.blur()));
 
