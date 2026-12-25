@@ -49,7 +49,7 @@
 
 <div id="home">
   <header>
-    <h1>🎹 Akai Keys <small style="font-size:12px;color:#b7b1e8">v7</small></h1>
+    <h1>🎹 Akai Keys <small style="font-size:12px;color:#b7b1e8">v8</small></h1>
     <div><span id="status">No keyboard yet</span> <button id="connect">Connect Akai</button> <button id="midiTest">MIDI test</button> <button id="upload" class="on">⬆ Upload sheet music</button></div>
   </header>
   <pre id="midiLog" hidden style="max-width:860px;margin:0 auto;padding:12px;background:#221f42;border-radius:10px;white-space:pre-wrap">Tap ONE key once on your Akai, then send a screenshot of this box.</pre>
@@ -133,6 +133,22 @@ const SECTIONS = [
       notes: "C3+E3+G3:2 C3+E3+G3:2 F3+A3+C4:2 F3+A3+C4:2 G3+B3+D4:2 G3+B3+D4:2 C3+E3+G3:4" },
     { id: "l8", name: "8. Both hands", tip: "Bass note plus tune", bpm: 65,
       notes: "C3+C4 D4 E4:2 F3+F4 E4 D4:2 G3+D4 E4 F4 D4 C3+C4:4" },
+  ]},
+  { name: "Chords", songs: [
+    { id: "pop", name: "Four chord pop", tip: "Chords only · C G Am F", bpm: 80,
+      notes: "C3+E3+G3:4 D3+G3+B3:4 C3+E3+A3:4 C3+F3+A3:4 C3+E3+G3:4 D3+G3+B3:4 C3+E3+A3:4 C3+F3+A3:4 C3+E3+G3:4" },
+    { id: "canon", name: "Canon chords", tip: "Chords only · Pachelbel", bpm: 70,
+      notes: "C3+E3+G3:2 D3+G3+B3:2 C3+E3+A3:2 E3+G3+B3:2 C3+F3+A3:2 C3+E3+G3:2 C3+F3+A3:2 D3+G3+B3:2 C3+E3+G3:2 D3+G3+B3:2 C3+E3+A3:2 E3+G3+B3:2 C3+F3+A3:2 C3+E3+G3:2 C3+F3+A3:2 D3+G3+B3:2 C3+E3+G3:4" },
+    { id: "doowop", name: "50s chords", tip: "Chords only · steady beat", bpm: 90,
+      notes: "C3+E3+G3 C3+E3+G3 C3+E3+G3 C3+E3+G3 C3+E3+A3 C3+E3+A3 C3+E3+A3 C3+E3+A3 C3+F3+A3 C3+F3+A3 C3+F3+A3 C3+F3+A3 D3+G3+B3 D3+G3+B3 D3+G3+B3 D3+G3+B3 C3+E3+G3 C3+E3+G3 C3+E3+G3 C3+E3+G3 C3+E3+A3 C3+E3+A3 C3+E3+A3 C3+E3+A3 C3+F3+A3 C3+F3+A3 C3+F3+A3 C3+F3+A3 D3+G3+B3 D3+G3+B3 D3+G3+B3 D3+G3+B3 C3+E3+G3:4" },
+    { id: "ctwinkle", name: "Twinkle with chords", tip: "Both hands", bpm: 75,
+      notes: "C3+E3+G3+C4 C4 G4 G4 C3+F3+A3+A4 A4 C3+E3+G3+G4:2 C3+F3+A3+F4 F4 C3+E3+G3+E4 E4 D3+G3+B3+D4 D4 C3+E3+G3+C4:2 C3+E3+G3+G4 G4 C3+F3+A3+F4 F4 C3+E3+G3+E4 E4 D3+G3+B3+D4:2 C3+E3+G3+G4 G4 C3+F3+A3+F4 F4 C3+E3+G3+E4 E4 D3+G3+B3+D4:2 C3+E3+G3+C4 C4 G4 G4 C3+F3+A3+A4 A4 C3+E3+G3+G4:2 C3+F3+A3+F4 F4 C3+E3+G3+E4 E4 D3+G3+B3+D4 D4 C3+E3+G3+C4:2" },
+    { id: "code", name: "Ode to Joy with chords", tip: "Both hands", bpm: 80,
+      notes: "C3+E3+G3+E4 E4 F4 G4 D3+G3+B3+G4 F4 E4 D4 C3+E3+G3+C4 C4 D4 E4 D3+G3+B3+E4:1.5 D4:.5 D4:2 C3+E3+G3+E4 E4 F4 G4 D3+G3+B3+G4 F4 E4 D4 C3+E3+G3+C4 C4 D4 E4 D3+G3+B3+D4:1.5 C3+E3+G3+C4:.5 C4:2" },
+    { id: "csaints", name: "When the Saints", tip: "Both hands", bpm: 100,
+      notes: "C4 E4 F4 C3+E3+G3+G4:4 R C4 E4 F4 C3+E3+G3+G4:4 R C4 E4 F4 C3+E3+G3+G4:2 E4:2 C3+E3+G3+C4:2 E4:2 D3+G3+B3+D4:4 R E4 E4 D4 C3+E3+G3+C4:3 C4 C3+E3+G3+E4:2 G4 G4 C3+F3+A3+G4 F4:3 R E4 F4:2 C3+E3+G3+G4:2 E4:2 D3+G3+B3+C4:2 D4:2 C3+E3+G3+C4:4" },
+    { id: "cjingle", name: "Jingle Bells with chords", tip: "Both hands", bpm: 90,
+      notes: "C3+E3+G3+E4 E4 E4:2 C3+E3+G3+E4 E4 E4:2 C3+E3+G3+E4 G4 C4:1.5 D4:.5 C3+E3+G3+E4:4 C3+F3+A3+F4 F4 F4:1.5 F4:.5 C3+E3+G3+F4 E4 E4 E4:.5 E4:.5 D3+G3+B3+E4 D4 D4 E4 D3+G3+B3+D4:2 G4:2 C3+E3+G3+E4 E4 E4:2 C3+E3+G3+E4 E4 E4:2 C3+E3+G3+E4 G4 C4:1.5 D4:.5 C3+E3+G3+E4:4 C3+F3+A3+F4 F4 F4:1.5 F4:.5 C3+E3+G3+F4 E4 E4 E4:.5 E4:.5 D3+G3+B3+G4 G4 F4 D4 C3+E3+G3+C4:4" },
   ]},
   { name: "Christmas", songs: [
     { id: "jingle", name: "Jingle Bells", tip: "Easy", bpm: 100,
