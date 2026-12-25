@@ -276,8 +276,16 @@ function toMenu() {
   drawMenu();
 }
 
+const lastPress = new Map();
 function noteOn(midi, velocity = 0.7) {
-  held.add(midi); startTone(midi, velocity);
+  // Count one press once. Some keyboards send each note twice (for example on two
+  // MIDI ports), and a key that is still held down can't be pressed again.
+  const now = performance.now();
+  const repeat = held.has(midi) || now - (lastPress.get(midi) ?? -1000) < 60;
+  held.add(midi);
+  if (repeat) return;
+  lastPress.set(midi, now);
+  startTone(midi, velocity);
   if (!running || demo || !data || $("done").style.display === "flex") return;
   if (mode === "learn") {
     const step = data.steps[index]; if (!step) return;
