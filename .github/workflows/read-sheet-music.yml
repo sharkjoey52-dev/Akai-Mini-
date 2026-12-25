@@ -1,0 +1,47 @@
+name: Read sheet music
+
+on:
+  push:
+    branches: [main]
+    paths: ["scans/**", "tools/read_scans.py", ".github/workflows/read-sheet-music.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+
+concurrency:
+  group: read-sheet-music
+
+jobs:
+  read:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Install the music reader
+        run: |
+          curl -fsSL -o audiveris.deb https://github.com/Audiveris/audiveris/releases/download/5.11.0/Audiveris-5.11.0-ubuntu24.04-x86_64.deb
+          dpkg -x audiveris.deb "$RUNNER_TEMP/audiveris"
+          rm audiveris.deb
+          pip install --quiet pillow numpy pillow-heif
+
+      - name: Read the scans
+        run: python3 tools/read_scans.py "$RUNNER_TEMP/audiveris/opt/audiveris/bin/Audiveris"
+
+      - name: Save the songs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add songs
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Read sheet music"
+          git pull --rebase
+          git push
+          # pushes made by a workflow don't rebuild the website on their own
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "Pages is not switched on yet"

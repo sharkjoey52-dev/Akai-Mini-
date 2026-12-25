@@ -36,6 +36,7 @@
   #uploadName { width: 100%; font: inherit; padding: 8px; border-radius: 8px; border: 0; margin: 4px 0 12px; }
   #uploadLines label { display: block; padding: 4px 0; }
   #uploadError { color: #ff8b9b; margin: 8px 0; }
+  a { color: #b9a6ff; }
   .actions { display: flex; gap: 8px; margin-top: 14px; }
   .item { display: flex; flex-direction: column; gap: 4px; }
   .item .card { flex: 1; }
@@ -50,12 +51,13 @@
     <div><span id="status">No keyboard yet</span> <button id="connect">Connect Akai</button> <button id="upload" class="on">⬆ Upload sheet music</button></div>
   </header>
   <div id="menu"></div>
-  <input type="file" id="file" hidden accept=".musicxml,.xml,.mxl,.mid,.midi,.pdf,.mscz">
+  <input type="file" id="file" hidden accept=".musicxml,.xml,.mxl,.mid,.midi,.pdf,.mscz,.jpg,.jpeg,.png,.heic">
 </div>
 
 <dialog id="uploadBox">
   <h2>Upload sheet music</h2>
   <p id="uploadError"></p>
+  <p id="scanHelp" hidden><a href="https://github.com/sharkjoey52-dev/Akai-Mini-/upload/main/scans" target="_blank" rel="noopener">Upload it here</a>, press <b>Commit changes</b>, wait about 5 minutes, then refresh this app.</p>
   <div id="uploadForm">
     <label>Name<input id="uploadName"></label>
     <p>Which lines do you want to play?</p>
@@ -453,12 +455,18 @@ function drawMenu() {
   const mine = typeof uploads !== "undefined" && uploads.length
     ? `<h2>Your uploads</h2><div class="grid">` + uploads.map(s => `<div class="item">${cardFor(s)}<button class="del" data-del="${s.id}">Remove</button></div>`).join("") + "</div>"
     : "";
-  $("menu").innerHTML = mine + SECTIONS.map(sec => `<h2>${sec.name}</h2><div class="grid">${sec.songs.map(cardFor).join("")}</div>`).join("");
+  const list = typeof scans !== "undefined" ? scans : [];
+  const read = `<h2>From PDFs and photos</h2><p><a href="https://github.com/sharkjoey52-dev/Akai-Mini-/upload/main/scans" target="_blank" rel="noopener">+ Add a PDF or photo</a></p><div class="grid">` + list.map(s => s.file
+    ? `<button class="card scan" data-file="${esc(s.file)}" data-name="${esc(s.name)}"><b>${esc(s.name)}</b><span>Tap to open</span></button>`
+    : `<div class="card"><b>${esc(s.name)}</b><span>Couldn't read this one. Try a flatter, brighter picture.</span></div>`).join("") + "</div>";
+  $("menu").innerHTML = mine + read + SECTIONS.map(sec => `<h2>${sec.name}</h2><div class="grid">${sec.songs.map(cardFor).join("")}</div>`).join("");
 }
 $("menu").addEventListener("click", e => {
   const del = e.target.closest(".del");
   if (del) return confirm("Remove this song?") && removeUpload(del.dataset.del);
-  const card = e.target.closest(".card"); if (!card) return;
+  const scan = e.target.closest(".scan");
+  if (scan) return openScan(scan.dataset.file, scan.dataset.name);
+  const card = e.target.closest("button.card"); if (!card) return;
   wake(); loadSong(ALL.find(s => s.id === card.dataset.id));
 });
 function setMode(m) {

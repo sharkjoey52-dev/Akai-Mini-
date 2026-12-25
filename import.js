@@ -246,11 +246,14 @@ let pending = null;
 async function openFile(file) {
   if (!file) return;
   $("uploadError").textContent = "";
+  $("scanHelp").hidden = true;
   pending = null;
   try {
     const ext = file.name.split(".").pop().toLowerCase();
-    if (["pdf", "png", "jpg", "jpeg", "heic"].includes(ext))
-      throw new Error("PDFs and photos are pictures, so the app can't read the notes. Export MusicXML or MIDI instead (see the README).");
+    if (["pdf", "png", "jpg", "jpeg", "heic"].includes(ext)) {
+      $("scanHelp").hidden = false;
+      throw new Error("PDFs and photos are read on GitHub. Note that your repo is public, so others can see the file.");
+    }
     if (ext === "mscz") throw new Error("In MuseScore, use File → Export → MusicXML, then upload that.");
     const bytes = new Uint8Array(await file.arrayBuffer());
     if (ext === "mid" || ext === "midi") pending = parseMidiFile(bytes);
@@ -262,9 +265,11 @@ async function openFile(file) {
     pending = null;
     $("uploadError").textContent = e.message;
     $("uploadForm").hidden = true;
+    $("uploadSave").hidden = true;
     return $("uploadBox").open || $("uploadBox").showModal();
   }
   $("uploadForm").hidden = false;
+  $("uploadSave").hidden = false;
   $("uploadName").value = pending.title || file.name.replace(/\.[^.]+$/, "");
   $("uploadLines").replaceChildren(...pending.lines.map((l, i) => {
     const label = document.createElement("label"), box = document.createElement("input");
@@ -292,6 +297,22 @@ $("uploadSave").onclick = () => {
     if (notes.length) { say(notes.join(" · ")); messageUntil += 4000; }
   } catch (e) { $("uploadError").textContent = e.message; }
 };
+// Songs that GitHub read from PDFs and photos (see tools/read_scans.py)
+let scans = [];
+async function loadScans() {
+  try {
+    const res = await fetch("songs/index.json", { cache: "no-store" });
+    if (res.ok) { scans = await res.json(); drawMenu(); }
+  } catch (e) {} // opened as a local file: there is nothing to fetch
+}
+async function openScan(file, name) {
+  const res = await fetch("songs/" + encodeURIComponent(file));
+  if (!res.ok) return alert("That song isn't there yet. Refresh in a minute.");
+  await openFile(new File([await res.arrayBuffer()], "scan.mxl"));
+  if (pending) $("uploadName").value = name;
+}
+loadScans();
+
 window.addEventListener("dragover", e => e.preventDefault());
 window.addEventListener("drop", e => { e.preventDefault(); toMenu(); openFile(e.dataTransfer.files[0]); });
 

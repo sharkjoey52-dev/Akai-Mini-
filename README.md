@@ -28,11 +28,18 @@ Click **Upload sheet music** (or drag a file onto the page), pick which hands to
 |---|---|
 | MusicXML: `.mxl`, `.musicxml`, `.xml` | Yes, best |
 | MIDI: `.mid`, `.midi` | Yes |
-| PDF or photo | No, convert it first |
+| PDF or photo | Yes, read on GitHub (see below) |
 | MuseScore `.mscz` | Export as MusicXML first |
 
 - **MuseScore:** File → Export → MusicXML.
-- **PDF:** [Audiveris](https://github.com/Audiveris/audiveris) is a free PC program that converts it to MusicXML. Check the result, as it can misread notes.
+
+### PDFs and photos
+1. Upload the file to the [`scans` folder](https://github.com/sharkjoey52-dev/Akai-Mini-/upload/main/scans) and press **Commit changes**.
+2. Wait about 5 minutes. A GitHub Action reads it with [Audiveris](https://github.com/Audiveris/audiveris).
+3. Refresh the app. The song is under **From PDFs and photos**.
+
+Printed music works best; handwritten music won't. For photos, lay the page flat in good light and fill the frame.
+The reader can get notes wrong, so press **Listen** first. This repo is public, so anyone can see your uploads.
 
 Songs wider than 25 keys are moved by octaves to fit, so some notes may sound higher or lower than written.
 Uploads are saved in your browser on that device only.
