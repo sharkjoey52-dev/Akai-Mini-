@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Akai Keys</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #15132b; color: #f4f2ff; min-height: 100vh; }
+  button, select { font: inherit; color: inherit; background: #2c2852; border: 0; border-radius: 10px; padding: 8px 14px; cursor: pointer; }
+  button:hover { background: #3b366b; }
+  button.on { background: #7c5cff; }
+  header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 20px; flex-wrap: wrap; }
+  h1 { font-size: 22px; }
+  #status { font-size: 14px; padding: 6px 12px; border-radius: 20px; background: #4a2535; }
+  #status.ok { background: #1f4a3a; }
+  #menu { max-width: 900px; margin: 0 auto; padding: 0 20px 40px; }
+  #menu h2 { font-size: 16px; color: #b7b1e8; margin: 22px 0 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+  .card { text-align: left; padding: 14px; background: #221f42; }
+  .card b { display: block; margin-bottom: 4px; }
+  .card span { font-size: 13px; color: #b7b1e8; }
+  .card .stars { color: #ffd166; font-size: 18px; letter-spacing: 2px; }
+  #game { display: none; flex-direction: column; height: 100vh; }
+  #bar { display: flex; gap: 8px; align-items: center; padding: 10px 12px; flex-wrap: wrap; }
+  #title { font-weight: 700; margin-right: auto; }
+  #info { font-size: 14px; color: #b7b1e8; min-width: 120px; }
+  #speed { width: 90px; }
+  #stage { flex: 1; position: relative; min-height: 0; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+  #done { display: none; position: absolute; inset: 0; background: rgba(10,8,25,.85); flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; }
+  #done .stars { font-size: 56px; color: #ffd166; }
+</style>
+</head>
+<body>
+
+<div id="home">
+  <header>
+    <h1>🎹 Akai Keys</h1>
+    <div><span id="status">No keyboard yet</span> <button id="connect">Connect Akai</button></div>
+  </header>
+  <div id="menu"></div>
+</div>
+
+<div id="game">
+  <div id="bar">
+    <button id="back">← Songs</button>
+    <span id="title"></span>
+    <span id="info"></span>
+    <button id="modeLearn" class="on" title="The song waits until you play the right note">Learn</button>
+    <button id="modePlay" title="Play along in time">Play</button>
+    <select id="view"><option value="staff">Sheet music</option><option value="fall">Falling notes</option></select>
+    <label>Speed <input type="range" id="speed" min="40" max="130" value="100"></label>
+    <button id="demo">Listen</button>
+    <button id="restart">Restart</button>
+    <button id="sound" class="on">Sound</button>
+  </div>
+  <div id="stage">
+    <canvas id="c"></canvas>
+    <div id="done">
+      <div class="stars" id="doneStars"></div>
+      <h2 id="doneText"></h2>
+      <div><button id="again">Play again</button> <button id="next" class="on">Next song</button> <button id="doneBack">Songs</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- Songs ----------
+// "C4" = note, "C4:2" = lasts 2 beats, "C3+E3+G3" = chord, "R" = rest.
+// The Akai Mini's 25 keys at normal octave are C3 to C5.
+const SECTIONS = [
+  { name: "Lessons", songs: [
+    { id: "l1", name: "1. Meet Middle C", tip: "One note, steady beat", bpm: 70,
+      notes: "C4 C4 C4 C4 C4:2 C4:2 C4 C4 C4 C4 C4:4" },
+    { id: "l2", name: "2. C, D and E", tip: "Three neighbours", bpm: 70,
+      notes: "C4 D4 E4:2 E4 D4 C4:2 C4 D4 E4 D4 C4 E4 C4:2" },
+    { id: "l3", name: "3. Five fingers", tip: "C to G, one finger each", bpm: 75,
+      notes: "C4 D4 E4 F4 G4:2 G4:2 F4 E4 D4 C4:2 C4 E4 G4 E4 C4:4" },
+    { id: "l4", name: "4. C major scale", tip: "All the white keys", bpm: 75,
+      notes: "C4 D4 E4 F4 G4 A4 B4 C5:2 B4 A4 G4 F4 E4 D4 C4:2" },
+    { id: "l5", name: "5. Skipping notes", tip: "Jump over keys", bpm: 75,
+      notes: "C4 E4 D4 F4 E4 G4 F4 A4 G4:2 E4:2 C4:4" },
+    { id: "l6", name: "6. Black keys", tip: "Meet the sharps", bpm: 65,
+      notes: "C4 C#4 D4 D#4 E4:2 F4 F#4 G4 G#4 A4:2 A#4 B4 C5:2" },
+    { id: "l7", name: "7. First chords", tip: "C, F and G (left hand)", bpm: 60,
+      notes: "C3+E3+G3:2 C3+E3+G3:2 F3+A3+C4:2 F3+A3+C4:2 G3+B3+D4:2 G3+B3+D4:2 C3+E3+G3:4" },
+    { id: "l8", name: "8. Both hands", tip: "Bass note plus tune", bpm: 65,
+      notes: "C3+C4 D4 E4:2 F3+F4 E4 D4:2 G3+D4 E4 F4 D4 C3+C4:4" },
+  ]},
+  { name: "Christmas", songs: [
+    { id: "jingle", name: "Jingle Bells", tip: "Easy", bpm: 100,
+      notes: "E4 E4 E4:2 E4 E4 E4:2 E4 G4 C4:1.5 D4:.5 E4:4 F4 F4 F4:1.5 F4:.5 F4 E4 E4 E4:.5 E4:.5 E4 D4 D4 E4 D4:2 G4:2 E4 E4 E4:2 E4 E4 E4:2 E4 G4 C4:1.5 D4:.5 E4:4 F4 F4 F4:1.5 F4:.5 F4 E4 E4 E4:.5 E4:.5 G4 G4 F4 D4 C4:4" },
+    { id: "silent", name: "Silent Night", tip: "Slow and gentle", bpm: 80,
+      notes: "C4:1.5 D4:.5 C4 A3:3 C4:1.5 D4:.5 C4 A3:3 G4:2 G4 E4:3 F4:2 F4 C4:3 D4:2 D4 F4:1.5 E4:.5 D4 C4:1.5 D4:.5 C4 A3:3 D4:2 D4 F4:1.5 E4:.5 D4 C4:1.5 D4:.5 C4 A3:3 G4:2 G4 A#4:1.5 G4:.5 E4 F4:3 A4:3 F4 C4 A3 C4:1.5 A#3:.5 G3 F3:6" },
+    { id: "wish", name: "We Wish You a Merry Christmas", tip: "Medium", bpm: 110,
+      notes: "D4 G4 G4:.5 A4:.5 G4:.5 F#4:.5 E4 E4 E4 A4 A4:.5 B4:.5 A4:.5 G4:.5 F#4 D4 D4 B4 B4:.5 C5:.5 B4:.5 A4:.5 G4 E4 D4:.5 D4:.5 E4 A4 F#4 G4:3" },
+  ]},
+  { name: "Songs", songs: [
+    { id: "mary", name: "Mary Had a Little Lamb", tip: "Easy", bpm: 90,
+      notes: "E4 D4 C4 D4 E4 E4 E4:2 D4 D4 D4:2 E4 G4 G4:2 E4 D4 C4 D4 E4 E4 E4 E4 D4 D4 E4 D4 C4:4" },
+    { id: "twinkle", name: "Twinkle Twinkle", tip: "Easy", bpm: 90,
+      notes: "C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2 G4 G4 F4 F4 E4 E4 D4:2 G4 G4 F4 F4 E4 E4 D4:2 C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2" },
+    { id: "ode", name: "Ode to Joy", tip: "Easy", bpm: 95,
+      notes: "E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4:1.5 D4:.5 D4:2 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4:1.5 C4:.5 C4:2" },
+    { id: "bday", name: "Happy Birthday", tip: "Medium", bpm: 90,
+      notes: "C4:.75 C4:.25 D4 C4 F4 E4:2 C4:.75 C4:.25 D4 C4 G4 F4:2 C4:.75 C4:.25 C5 A4 F4 E4 D4 A#4:.75 A#4:.25 A4 F4 G4 F4:3" },
+    { id: "elise", name: "Für Elise (opening)", tip: "Harder, one octave down", bpm: 65,
+      notes: "E4:.5 D#4:.5 E4:.5 D#4:.5 E4:.5 B3:.5 D4:.5 C4:.5 A3:1.5 C3:.5 E3:.5 A3:.5 B3:1.5 E3:.5 G#3:.5 B3:.5 C4:1.5 E3:.5 E4:.5 D#4:.5 E4:.5 D#4:.5 E4:.5 B3:.5 D4:.5 C4:.5 A3:1.5 C3:.5 E3:.5 A3:.5 B3:1.5 E3:.5 C4:.5 B3:.5 A3:2" },
+  ]},
+];
+const ALL = SECTIONS.flatMap(s => s.songs);
+
+// ---------- Note helpers ----------
+const NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+const toMidi = n => { const m = n.match(/^([A-G]#?)(\d)$/); return NAMES.indexOf(m[1]) + (Number(m[2]) + 1) * 12; };
+const nameOf = m => NAMES[m % 12];
+const isBlack = m => nameOf(m).includes("#");
+function parse(text) {
+  let beat = 0; const steps = [];
+  for (const token of text.trim().split(/\s+/)) {
+    const [pitch, len] = token.split(":");
+    const dur = len ? Number(len) : 1;
+    if (pitch !== "R") steps.push({ beat, dur, notes: pitch.split("+").map(toMidi), state: "" });
+    beat += dur;
+  }
+  return { steps, length: beat };
+}
+
+// ---------- Sound ----------
+let audio = null, soundOn = true;
+const voices = new Map();
+function wake() {
+  if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
+  if (audio.state === "suspended") audio.resume();
+}
+function startTone(midi, velocity = 0.7) {
+  if (!soundOn) return;
+  wake(); stopTone(midi);
+  const t = audio.currentTime, gain = audio.createGain();
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(0.22 * velocity + 0.03, t + 0.01);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 3);
+  gain.connect(audio.destination);
+  const oscs = [["triangle", 1], ["sine", 2]].map(([type, mult]) => {
+    const o = audio.createOscillator();
+    o.type = type; o.frequency.value = 440 * Math.pow(2, (midi - 69) / 12) * mult;
+    o.connect(gain); o.start(); o.stop(t + 3.1);
+    return o;
+  });
+  voices.set(midi, { gain, oscs });
+}
+function stopTone(midi) {
+  const v = voices.get(midi); if (!v) return;
+  const t = audio.currentTime;
+  v.gain.gain.cancelScheduledValues(t);
+  v.gain.gain.setTargetAtTime(0.0001, t, 0.08);
+  v.oscs.forEach(o => o.stop(t + 0.5));
+  voices.delete(midi);
+}
+function click(high) {
+  if (!soundOn) return;
+  wake();
+  const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime;
+  o.frequency.value = high ? 1600 : 1000;
+  g.gain.setValueAtTime(0.12, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
+  o.connect(g); g.connect(audio.destination); o.start(); o.stop(t + 0.06);
+}
+
+// ---------- MIDI ----------
+const $ = id => document.getElementById(id);
+function setStatus(text, ok) { $("status").textContent = text; $("status").className = ok ? "ok" : ""; }
+async function connectMidi() {
+  if (!navigator.requestMIDIAccess) return setStatus("This browser has no MIDI. Use Chrome or Edge.", false);
+  try {
+    const access = await navigator.requestMIDIAccess();
+    const hook = () => {
+      const inputs = [...access.inputs.values()].filter(i => i.state !== "disconnected");
+      inputs.forEach(i => i.onmidimessage = onMidi);
+      const akai = inputs.find(i => /mpk|akai/i.test(i.name));
+      if (inputs.length) setStatus("✓ " + (akai || inputs[0]).name, true);
+      else setStatus("Plug in your Akai with USB", false);
+    };
+    access.onstatechange = hook; hook();
+  } catch (e) { setStatus("MIDI blocked. Allow it in the address bar.", false); }
+}
+function onMidi(e) {
+  const [status, note, velocity] = e.data;
+  const type = status & 0xf0, channel = status & 0x0f;
+  if (channel === 9) return; // the drum pads use channel 10, so ignore them
+  if (type === 0x90 && velocity > 0) noteOn(note, velocity / 127);
+  else if (type === 0x80 || (type === 0x90 && velocity === 0)) noteOff(note);
+}
+
+// ---------- Game ----------
+let song = null, data = null, mode = "learn", view = "staff";
+let index = 0, beat = 0, running = false, demo = false, last = 0;
+let right = 0, wrong = 0, message = "", messageUntil = 0, lastClick = 0;
+const held = new Set(), stepHits = new Set(), flashes = new Map();
+const LOW = 48, HIGH = 72;
+
+function say(text) { message = text; messageUntil = performance.now() + 1500; }
+function loadSong(s) {
+  song = s; data = parse(s.notes);
+  $("home").style.display = "none"; $("game").style.display = "flex";
+  $("title").textContent = s.name;
+  restart(); resize();
+  if (!running) { running = true; last = performance.now(); requestAnimationFrame(loop); }
+}
+function restart() {
+  voices.forEach((_, m) => stopTone(m));
+  data = parse(song.notes); index = 0; right = 0; wrong = 0; demo = false;
+  stepHits.clear(); flashes.clear();
+  beat = mode === "play" ? -4 : 0; // four click count-in
+  lastClick = -5;
+  $("done").style.display = "none"; $("demo").classList.remove("on");
+}
+function toMenu() {
+  running = false;
+  voices.forEach((_, m) => stopTone(m));
+  $("game").style.display = "none"; $("home").style.display = "block";
+  drawMenu();
+}
+
+function noteOn(midi, velocity = 0.7) {
+  held.add(midi); startTone(midi, velocity);
+  if (!running || demo || !data || $("done").style.display === "flex") return;
+  if (mode === "learn") {
+    const step = data.steps[index]; if (!step) return;
+    if (step.notes.includes(midi)) {
+      stepHits.add(midi); flashes.set(midi, "good");
+      if (step.notes.every(n => stepHits.has(n) && held.has(n))) {
+        step.state = "good"; right++; index++; stepHits.clear();
+        if (index >= data.steps.length) finish();
+      }
+    } else mistake(midi, step.notes);
+  } else {
+    const spb = 60 / (song.bpm * $("speed").value / 100);
+    const step = data.steps.find(s => !s.state && s.notes.includes(midi) && Math.abs(s.beat - beat) * spb < 0.3);
+    if (!step) return mistake(midi, (data.steps.find(s => !s.state) || {}).notes || []);
+    flashes.set(midi, "good");
+    (step.hit ||= new Set()).add(midi);
+    if (step.notes.every(n => step.hit.has(n))) {
+      step.state = "good"; right++;
+      say(Math.abs(step.beat - beat) * spb < 0.12 ? "Perfect!" : "Good");
+    }
+  }
+}
+function mistake(midi, wanted) {
+  wrong++; flashes.set(midi, "bad");
+  const near = wanted.find(n => n % 12 === midi % 12);
+  if (near !== undefined) say("Right note, wrong octave: press OCTAVE " + (near > midi ? "UP" : "DOWN"));
+  else say("That was " + nameOf(midi));
+}
+function noteOff(midi) { held.delete(midi); flashes.delete(midi); stopTone(midi); }
+
+function finish() {
+  const total = data.steps.length;
+  const score = mode === "learn" ? total / (total + wrong) : Math.max(0, right - wrong * 0.25) / total;
+  const stars = score >= 0.9 ? 3 : score >= 0.7 ? 2 : score >= 0.4 ? 1 : 0;
+  if (stars > starsFor(song.id)) { try { localStorage.setItem("stars-" + song.id, stars); } catch (e) {} }
+  $("doneStars").textContent = "★".repeat(stars) + "☆".repeat(3 - stars);
+  $("doneText").textContent = Math.round(score * 100) + "%  ·  " + wrong + " wrong notes" + (mode === "learn" ? "  ·  now try Play mode!" : "");
+  $("done").style.display = "flex";
+}
+function starsFor(id) { try { return Number(localStorage.getItem("stars-" + id)) || 0; } catch (e) { return 0; } }
+
+function loop(now) {
+  if (!running) return;
+  const dt = Math.min((now - last) / 1000, 0.1); last = now;
+  if ($("done").style.display !== "flex") update(dt);
+  draw(now);
+  requestAnimationFrame(loop);
+}
+function update(dt) {
+  const bps = song.bpm * $("speed").value / 100 / 60;
+  if (mode === "learn" && !demo) {
+    const target = data.steps[index] ? data.steps[index].beat : data.length;
+    beat += (target - beat) * Math.min(1, dt * 10); // glide to the next note and wait
+    return;
+  }
+  const before = beat;
+  beat += dt * bps;
+  if (!demo) {
+    const whole = Math.floor(beat);
+    if (whole > lastClick) { lastClick = whole; click(whole < 0); }
+    for (const s of data.steps) if (!s.state && (beat - s.beat) / bps > 0.3) s.state = "bad";
+  } else {
+    for (const s of data.steps) {
+      if (s.beat >= before && s.beat < beat) s.notes.forEach(n => { startTone(n, 0.6); flashes.set(n, "good"); });
+      const end = s.beat + s.dur * 0.9;
+      if (end >= before && end < beat) s.notes.forEach(n => { stopTone(n); flashes.delete(n); });
+    }
+  }
+  if (beat > data.length + 0.5) {
+    if (demo) restart(); else finish();
+  }
+}
+
+// ---------- Drawing ----------
+const canvas = $("c"), ctx = canvas.getContext("2d");
+let W = 0, H = 0, keys = [];
+function resize() {
+  const r = canvas.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  W = r.width; H = r.height; canvas.width = W * d; canvas.height = H * d;
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  const top = H * 0.66, height = H - top, white = W / 15; // C3..C5 has 15 white keys
+  keys = []; let x = 0;
+  for (let m = LOW; m <= HIGH; m++) {
+    if (isBlack(m)) keys.push({ m, x: x - white * 0.3, y: top, w: white * 0.6, h: height * 0.62, black: true });
+    else { keys.push({ m, x, y: top, w: white, h: height, black: false }); x += white; }
+  }
+}
+window.addEventListener("resize", () => running && resize());
+
+const colour = s => s === "good" ? "#3ddc97" : s === "bad" ? "#ff5d73" : "#7c5cff";
+function text(t, x, y, size, fill = "#fff", align = "center") {
+  ctx.fillStyle = fill; ctx.font = `700 ${size}px system-ui, sans-serif`;
+  ctx.textAlign = align; ctx.textBaseline = "middle"; ctx.fillText(t, x, y);
+}
+function line(x1, y1, x2, y2, stroke = "#777", width = 1) {
+  ctx.strokeStyle = stroke; ctx.lineWidth = width;
+  ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+}
+function draw(now) {
+  ctx.clearRect(0, 0, W, H);
+  const top = H * 0.66;
+  view === "staff" ? drawStaff(top) : drawFalling(top);
+  drawKeys();
+  if (mode === "play" && !demo && beat < 0) text(Math.ceil(-beat), W / 2, top / 2, 90, view === "staff" ? "#7c5cff" : "#fff");
+  if (now < messageUntil) text(message, W / 2, 24, 18, view === "staff" ? "#2c2852" : "#ffd166");
+  $("info").textContent = `${Math.min(right, data.steps.length)} / ${data.steps.length} notes`;
+}
+// Staff position: one step per letter name (C=0 ... B=6) per octave.
+const LETTER = { C:0, D:1, E:2, F:3, G:4, A:5, B:6 };
+const stepOf = m => (Math.floor(m / 12) - 1) * 7 + LETTER[nameOf(m)[0]];
+function drawStaff(top) {
+  ctx.fillStyle = "#fbfaff"; ctx.fillRect(0, 0, W, top);
+  const gap = Math.min(top / 17, 22); // distance between staff lines
+  const middleY = top / 2;            // where middle C sits
+  const yOf = step => middleY - (step - 28) * gap / 2 + (step >= 28 ? -gap / 2 : gap / 2);
+  // treble lines E4 G4 B4 D5 F5, bass lines G2 B2 D3 F3 A3
+  for (const s of [30, 32, 34, 36, 38]) line(0, yOf(s), W, yOf(s));
+  for (const s of [18, 20, 22, 24, 26]) line(0, yOf(s), W, yOf(s));
+  text("𝄞", 30, yOf(33), gap * 5, "#333");
+  text("𝄢", 30, yOf(23), gap * 3.2, "#333");
+  const playX = Math.max(110, W * 0.22), px = Math.max(70, W / 11);
+  ctx.fillStyle = "rgba(124,92,255,.15)";
+  ctx.fillRect(playX - gap, yOf(40), gap * 2, yOf(16) - yOf(40));
+  data.steps.forEach((s, i) => {
+    const x = playX + (s.beat - beat) * px;
+    if (x < 60 || x > W + 30) return;
+    const current = mode === "learn" && !demo && i === index;
+    const fill = s.state ? colour(s.state) : current ? "#7c5cff" : "#222";
+    for (const m of s.notes) {
+      const step = stepOf(m);
+      // middle C and below-staff notes need short ledger lines
+      const y = yOf(step);
+      if (step === 28) line(x - gap, y, x + gap, y, "#777");
+      if (step <= 16) line(x - gap, yOf(16), x + gap, yOf(16), "#777");
+      if (step >= 40) line(x - gap, yOf(40), x + gap, yOf(40), "#777");
+      ctx.beginPath(); ctx.ellipse(x, y, gap * 0.68, gap * 0.52, 0, 0, Math.PI * 2);
+      ctx.fillStyle = fill; ctx.strokeStyle = fill; ctx.lineWidth = 3;
+      s.dur >= 2 ? ctx.stroke() : ctx.fill();
+      if (s.dur < 4) line(x + gap * 0.65, y, x + gap * 0.65, y - gap * 2.8, fill, 2);
+      if (s.dur < 1) line(x + gap * 0.65, y - gap * 2.8, x + gap * 1.5, y - gap * 1.8, fill, 3);
+      if (nameOf(m).includes("#")) text("♯", x - gap * 1.2, y, gap * 1.5, fill);
+      text(nameOf(m), x, y, gap * (nameOf(m).length > 1 ? 0.6 : 0.75), s.dur >= 2 ? fill : "#fff");
+    }
+  });
+}
+function drawFalling(top) {
+  ctx.fillStyle = "#1c1938"; ctx.fillRect(0, 0, W, top);
+  for (const k of keys) if (nameOf(k.m) === "C") line(k.x, 0, k.x, top, "#3b366b");
+  const px = top / 5;
+  data.steps.forEach((s, i) => {
+    const bottom = top - (s.beat - beat) * px, h = s.dur * px - 4;
+    if (bottom < 0 || bottom - h > top) return;
+    const current = mode === "learn" && !demo && i === index;
+    for (const m of s.notes) {
+      const k = keys.find(k => k.m === m); if (!k) continue;
+      ctx.fillStyle = s.state ? colour(s.state) : current ? "#ffd166" : k.black ? "#5a3fd1" : "#7c5cff";
+      ctx.beginPath(); ctx.roundRect(k.x + 3, bottom - h, k.w - 6, h, 8); ctx.fill();
+      text(nameOf(m), k.x + k.w / 2, bottom - 14, 14, current ? "#222" : "#fff");
+    }
+  });
+  line(0, top - 1, W, top - 1, "#ffd166", 2);
+}
+function drawKeys() {
+  const step = data.steps[mode === "learn" && !demo ? index : -1];
+  const wanted = step ? step.notes : [];
+  for (const black of [false, true]) for (const k of keys.filter(k => k.black === black)) {
+    const flash = flashes.get(k.m);
+    ctx.fillStyle = flash ? colour(flash) : held.has(k.m) ? "#9d85ff" : wanted.includes(k.m) ? "#ffd166" : black ? "#222" : "#fff";
+    ctx.beginPath(); ctx.roundRect(k.x + 1, k.y, k.w - 2, k.h, [0, 0, 7, 7]); ctx.fill();
+    if (!black) text(nameOf(k.m) + (nameOf(k.m) === "C" ? Math.floor(k.m / 12) - 1 : ""), k.x + k.w / 2, k.y + k.h - 16, 13, "#555");
+  }
+}
+
+// ---------- Mouse, touch and computer keyboard (for practising without the Akai) ----------
+const pointers = new Map();
+canvas.addEventListener("pointerdown", e => {
+  const r = canvas.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const hit = k => x >= k.x && x < k.x + k.w && y >= k.y && y < k.y + k.h;
+  const key = keys.find(k => k.black && hit(k)) || keys.find(k => !k.black && hit(k));
+  if (key) { pointers.set(e.pointerId, key.m); noteOn(key.m); }
+});
+for (const type of ["pointerup", "pointercancel", "pointerleave"]) canvas.addEventListener(type, e => {
+  if (pointers.has(e.pointerId)) { noteOff(pointers.get(e.pointerId)); pointers.delete(e.pointerId); }
+});
+const TYPING = "awsedftgyhujk"; // middle C upwards
+window.addEventListener("keydown", e => {
+  const i = TYPING.indexOf(e.key.toLowerCase());
+  if (i >= 0 && !e.repeat && !e.ctrlKey && !e.metaKey) noteOn(60 + i);
+});
+window.addEventListener("keyup", e => { const i = TYPING.indexOf(e.key.toLowerCase()); if (i >= 0) noteOff(60 + i); });
+
+// ---------- Buttons ----------
+function drawMenu() {
+  $("menu").innerHTML = SECTIONS.map(sec => `<h2>${sec.name}</h2><div class="grid">` + sec.songs.map(s =>
+    `<button class="card" data-id="${s.id}"><b>${s.name}</b><span>${s.tip}</span><div class="stars">${"★".repeat(starsFor(s.id))}${"☆".repeat(3 - starsFor(s.id))}</div></button>`
+  ).join("") + "</div>").join("");
+}
+$("menu").addEventListener("click", e => {
+  const card = e.target.closest(".card"); if (!card) return;
+  wake(); loadSong(ALL.find(s => s.id === card.dataset.id));
+});
+function setMode(m) {
+  mode = m;
+  $("modeLearn").classList.toggle("on", m === "learn");
+  $("modePlay").classList.toggle("on", m === "play");
+  restart();
+}
+$("modeLearn").onclick = () => setMode("learn");
+$("modePlay").onclick = () => setMode("play");
+$("view").onchange = e => { view = e.target.value; e.target.blur(); };
+$("back").onclick = $("doneBack").onclick = toMenu;
+$("restart").onclick = $("again").onclick = restart;
+$("next").onclick = () => loadSong(ALL[(ALL.indexOf(song) + 1) % ALL.length]);
+$("demo").onclick = () => {
+  const start = !demo;
+  restart();
+  if (start) { wake(); demo = true; beat = -0.5; $("demo").classList.add("on"); }
+};
+$("sound").onclick = () => {
+  if (soundOn) voices.forEach((_, m) => stopTone(m));
+  soundOn = !soundOn; $("sound").classList.toggle("on", soundOn);
+};
+$("connect").onclick = () => { wake(); connectMidi(); };
+document.querySelectorAll("button").forEach(b => b.addEventListener("click", () => b.blur()));
+
+drawMenu();
+connectMidi();
+</script>
+</body>
+</html>
