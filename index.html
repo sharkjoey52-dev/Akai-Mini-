@@ -49,7 +49,7 @@
 
 <div id="home">
   <header>
-    <h1>🎹 Akai Keys <small style="font-size:12px;color:#b7b1e8">v5</small></h1>
+    <h1>🎹 Akai Keys <small style="font-size:12px;color:#b7b1e8">v6</small></h1>
     <div><span id="status">No keyboard yet</span> <button id="connect">Connect Akai</button> <button id="midiTest">MIDI test</button> <button id="upload" class="on">⬆ Upload sheet music</button></div>
   </header>
   <pre id="midiLog" hidden style="max-width:860px;margin:0 auto;padding:12px;background:#221f42;border-radius:10px;white-space:pre-wrap">Tap ONE key once on your Akai, then send a screenshot of this box.</pre>
@@ -153,6 +153,18 @@ const SECTIONS = [
       notes: "C4:.75 C4:.25 D4 C4 F4 E4:2 C4:.75 C4:.25 D4 C4 G4 F4:2 C4:.75 C4:.25 C5 A4 F4 E4 D4 A#4:.75 A#4:.25 A4 F4 G4 F4:3" },
     { id: "elise", name: "Für Elise (opening)", tip: "Harder, one octave down", bpm: 65,
       notes: "E4:.5 D#4:.5 E4:.5 D#4:.5 E4:.5 B3:.5 D4:.5 C4:.5 A3:1.5 C3:.5 E3:.5 A3:.5 B3:1.5 E3:.5 G#3:.5 B3:.5 C4:1.5 E3:.5 E4:.5 D#4:.5 E4:.5 D#4:.5 E4:.5 B3:.5 D4:.5 C4:.5 A3:1.5 C3:.5 E3:.5 A3:.5 B3:1.5 E3:.5 C4:.5 B3:.5 A3:2" },
+  ]},
+  { name: "Harder", songs: [
+    { id: "minuet", name: "Minuet in G", tip: "Harder · Petzold", bpm: 100,
+      notes: "D4 G3:.5 A3:.5 B3:.5 C4:.5 D4 G3 G3 E4 C4:.5 D4:.5 E4:.5 F#4:.5 G4 G3 G3 C4 D4:.5 C4:.5 B3:.5 A3:.5 B3 C4:.5 B3:.5 A3:.5 G3:.5 F#3 G3:.5 A3:.5 B3:.5 G3:.5 A3:3 D4 G3:.5 A3:.5 B3:.5 C4:.5 D4 G3 G3 E4 C4:.5 D4:.5 E4:.5 F#4:.5 G4 G3 G3 C4 D4:.5 C4:.5 B3:.5 A3:.5 B3 C4:.5 B3:.5 A3:.5 G3:.5 A3 B3:.5 A3:.5 G3:.5 F#3:.5 G3:3" },
+    { id: "green", name: "Greensleeves", tip: "Harder · long tune", bpm: 100,
+      notes: "A3 C4:2 D4 E4:1.5 F4:.5 E4 D4:2 B3 G3:1.5 A3:.5 B3 C4:2 A3 A3:1.5 G#3:.5 A3 B3:2 G#3 E3:2 A3 C4:2 D4 E4:1.5 F4:.5 E4 D4:2 B3 G3:1.5 A3:.5 B3 C4:1.5 B3:.5 A3 G#3:1.5 F#3:.5 G#3 A3:3 G4:3 G4:1.5 F#4:.5 E4 D4:2 B3 G3:1.5 A3:.5 B3 C4:2 A3 A3:1.5 G#3:.5 A3 B3:2 G#3 E3:3 G4:3 G4:1.5 F#4:.5 E4 D4:2 B3 G3:1.5 A3:.5 B3 C4:1.5 B3:.5 A3 G#3:1.5 F#3:.5 G#3 A3:3" },
+    { id: "koro", name: "Korobeiniki", tip: "Harder · the Tetris tune", bpm: 120,
+      notes: "E4 B3:.5 C4:.5 D4 C4:.5 B3:.5 A3 A3:.5 C4:.5 E4 D4:.5 C4:.5 B3:1.5 C4:.5 D4 E4 C4 A3 A3:2 R:.5 D4 F4:.5 A4 G4:.5 F4:.5 E4:1.5 C4:.5 E4 D4:.5 C4:.5 B3 B3:.5 C4:.5 D4 E4 C4 A3 A3 R" },
+    { id: "entertainer", name: "The Entertainer (opening)", tip: "Very hard · Joplin", bpm: 60,
+      notes: "D3:.25 D#3:.25 E3:.25 C4:.5 E3:.25 C4:.5 E3:.25 C4:1.25 C4:.25 D4:.25 D#4:.25 E4:.25 C4:.25 D4:.25 E4:.5 B3:.25 D4:.5 C4:1.5 D3:.25 D#3:.25 E3:.25 C4:.5 E3:.25 C4:.5 E3:.25 C4:1.25 A3:.25 G3:.25 F#3:.25 A3:.25 C4:.25 E4:.5 D4:.25 C4:.25 A3:.25 D4:1.5" },
+    { id: "turkish", name: "Turkish March (opening)", tip: "Very hard · Mozart", bpm: 70,
+      notes: "B3:.25 A3:.25 G#3:.25 A3:.25 C4 D4:.25 C4:.25 B3:.25 C4:.25 E4 F4:.25 E4:.25 D#4:.25 E4:.25 B4:.25 A4:.25 G#4:.25 A4:.25 B4:.25 A4:.25 G#4:.25 A4:.25 C5 A4:.5 C5:.5 B4:.5 A4:.5 G4:.5 A4:.5 B4:.5 A4:.5 G4:.5 A4:.5 B4:.5 A4:.5 G4:.5 F#4:.5 E4" },
   ]},
 ];
 const ALL = SECTIONS.flatMap(s => s.songs);
