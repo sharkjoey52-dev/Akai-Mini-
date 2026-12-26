@@ -49,7 +49,7 @@
 
 <div id="home">
   <header>
-    <h1>🎹 Akai Keys <small style="font-size:12px;color:#b7b1e8">v8</small></h1>
+    <h1>🎹 Akai Keys <small style="font-size:12px;color:#b7b1e8">v9</small></h1>
     <div><span id="status">No keyboard yet</span> <button id="connect">Connect Akai</button> <button id="midiTest">MIDI test</button> <button id="upload" class="on">⬆ Upload sheet music</button></div>
   </header>
   <pre id="midiLog" hidden style="max-width:860px;margin:0 auto;padding:12px;background:#221f42;border-radius:10px;white-space:pre-wrap">Tap ONE key once on your Akai, then send a screenshot of this box.</pre>
@@ -270,6 +270,7 @@ function onMidi(e) {
     $("midiLog").textContent = midiLines.join("\n");
   }
   const type = status & 0xf0, channel = status & 0x0f;
+  if (window.drums?.open) return drums.midi(status, note, velocity);
   if (window.looper?.open) return looper.midi(status, note, velocity);
   if (channel === 9) return; // the drum pads use channel 10, so ignore them
   if (type === 0x90 && velocity > 0) noteOn(note, velocity / 127);
@@ -330,6 +331,7 @@ function toMenu() {
 const lastPress = new Map(), lastRelease = new Map();
 let accepted = { midi: null, time: 0 }; // the last note that was marked right
 function noteOn(midi, velocity = 0.7) {
+  if (window.drums?.open) return;
   if (window.looper?.open) return looper.down(midi, velocity);
   // Count one press once. Some keyboards send each note twice (for example on two
   // MIDI ports), and a key that is still held down can't be pressed again.
@@ -614,6 +616,7 @@ drawMenu();
 connectMidi();
 </script>
 <script src="import.js"></script>
+<script src="drums.js"></script>
 <script src="looper.js"></script>
 </body>
 </html>

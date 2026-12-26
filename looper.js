@@ -1,7 +1,7 @@
 // Looper: free play over tracks that repeat. Keys play the chosen track's sound, pads play drums.
 (() => {
   const SOUNDS = { piano: "Piano", bass: "Bass", lead: "Synth lead", pad: "Soft pad", organ: "Organ" };
-  const DRUMS = ["Kick", "Snare", "Closed hat", "Open hat", "Clap", "Low tom", "High tom", "Rim"];
+  const DRUMS = ["Kick", "Snare", "Closed hat", "Open hat", "Crash", "Low tom", "High tom", "Ride"];
   const COLOURS = ["#7c5cff", "#3ddc97", "#ffd166", "#ff5d73", "#4cc9f0", "#f78c6b", "#c77dff", "#90be6d"];
   const newTrack = i => ({ sound: ["piano", "bass", "lead", "pad"][i % 4], mute: false, events: [] });
 
@@ -12,7 +12,7 @@
   } catch (e) {} };
 
   let open = false, playing = false, recording = false, selected = 0, take = 0;
-  let t0 = 0, scheduled = 0, clicked = 0, master = null, outs = [], noise = null, timer = 0;
+  let t0 = 0, scheduled = 0, clicked = 0, master = null, outs = [], timer = 0;
   const live = new Map(), released = new Map();
 
   const length = () => state.bars * 4;
@@ -51,36 +51,7 @@
       oscs.forEach(o => o.stop(at + .5));
     };
   }
-  function drum(n, velocity, when, out) {
-    if (!noise) {
-      noise = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
-      const d = noise.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    }
-    const v = .3 + velocity * .7;
-    const hit = (source, seconds, level) => {
-      const g = audio.createGain();
-      g.gain.setValueAtTime(level * v, when);
-      g.gain.exponentialRampToValueAtTime(.001, when + seconds);
-      source.connect(g); g.connect(out); source.start(when); source.stop(when + seconds);
-    };
-    const tone = (from, to, seconds, level) => {
-      const o = audio.createOscillator();
-      o.frequency.setValueAtTime(from, when); o.frequency.exponentialRampToValueAtTime(to, when + seconds);
-      hit(o, seconds, level);
-    };
-    const hiss = (cutoff, seconds, level) => {
-      const s = audio.createBufferSource(), f = audio.createBiquadFilter();
-      s.buffer = noise; f.type = "highpass"; f.frequency.value = cutoff; s.connect(f);
-      const g = audio.createGain();
-      g.gain.setValueAtTime(level * v, when);
-      g.gain.exponentialRampToValueAtTime(.001, when + seconds);
-      f.connect(g); g.connect(out); s.start(when); s.stop(when + seconds);
-    };
-    [() => tone(150, 40, .35, .8), () => { hiss(1500, .18, .35); tone(220, 120, .12, .3); },
-     () => hiss(8000, .05, .25), () => hiss(7000, .3, .2), () => hiss(1000, .12, .45),
-     () => tone(130, 70, .3, .5), () => tone(240, 130, .25, .45), () => tone(800, 500, .05, .3)][n]();
-  }
+  const drum = (n, velocity, when, out) => window.drumKit(n, velocity, when, out);
   function tick(when, strong) {
     const o = audio.createOscillator(), g = audio.createGain();
     o.frequency.value = strong ? 1600 : 1000;

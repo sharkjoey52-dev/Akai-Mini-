@@ -30,6 +30,10 @@ Press **Looper** on the home screen.
 - Each track has its own sound, mute and clear. Up to 8 tracks, 1 to 8 bars.
 - The Akai pads play drums.
 
+## Drum lessons
+Press **Drum lessons**. Ten lessons on the 8 pads, with **Follow**, **Play** and **Listen**. Keys 1 to 8 work too.
+Pads 1-8: kick, snare, closed hat, open hat, crash, low tom, high tom, ride.
+
 ## Upload sheet music
 Click **Upload sheet music** (or drag a file onto the page), pick which hands to play, then press **Play it**.
 
