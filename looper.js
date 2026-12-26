@@ -1,6 +1,6 @@
 // Looper: free play over tracks that repeat. Keys play the chosen track's sound, pads play drums.
 (() => {
-  const SOUNDS = { piano: "Piano", bass: "Bass", lead: "Synth lead", pad: "Soft pad", organ: "Organ" };
+  const SOUNDS = { piano: "Piano", bass: "Bass", lead: "Synth lead", pad: "Soft pad", organ: "Organ", jet: "Jet Set funk" };
   const DRUMS = ["Kick", "Snare", "Closed hat", "Open hat", "Crash", "Low tom", "High tom", "Ride"];
   const COLOURS = ["#7c5cff", "#3ddc97", "#ffd166", "#ff5d73", "#4cc9f0", "#f78c6b", "#c77dff", "#90be6d"];
   const newTrack = i => ({ sound: ["piano", "bass", "lead", "pad"][i % 4], mute: false, events: [] });
@@ -31,7 +31,7 @@
   function synth(sound, midi, velocity, when, out) {
     const [type, attack, level, sustain, fade, octave] = {
       piano: ["triangle", .01, .25, .02, 1.2, 0], bass: ["sawtooth", .01, .2, .12, .5, -1],
-      lead: ["square", .01, .09, .07, .3, 0], pad: ["sine", .25, .2, .18, 1, 0], organ: ["sine", .02, .14, .14, .2, 0],
+      lead: ["square", .01, .09, .07, .3, 0], pad: ["sine", .25, .2, .18, 1, 0], organ: ["sine", .02, .14, .14, .2, 0], jet: ["sawtooth", .008, .13, .08, .4, 0],
     }[sound];
     const freq = 440 * Math.pow(2, (midi + octave * 12 - 69) / 12), v = .4 + velocity * .6;
     const gain = audio.createGain(), filter = audio.createBiquadFilter();
@@ -40,11 +40,18 @@
     gain.gain.linearRampToValueAtTime(level * v, when + attack);
     gain.gain.setTargetAtTime(sustain * v, when + attack, fade / 2);
     filter.connect(gain); gain.connect(out);
-    const oscs = (sound === "organ" ? [1, 2, 3] : [1]).map(mult => {
+    const oscs = (sound === "organ" ? [1, 2, 3] : sound === "jet" ? [1, 1.007, .5] : [1]).map(mult => {
       const o = audio.createOscillator();
       o.type = type; o.frequency.value = freq * mult; o.connect(filter); o.start(when);
       return o;
     });
+    if (sound === "jet") { // a "wow" filter sweep and a quick slide up into each note
+      filter.Q.value = 11;
+      filter.frequency.setValueAtTime(250, when);
+      filter.frequency.exponentialRampToValueAtTime(1500 + velocity * 3000, when + .09);
+      filter.frequency.exponentialRampToValueAtTime(500, when + .45);
+      oscs.forEach(o => { o.detune.setValueAtTime(-250, when); o.detune.linearRampToValueAtTime(0, when + .06); });
+    }
     return end => {
       const at = Math.max(end, when + attack);
       gain.gain.setTargetAtTime(0, at, .06);
@@ -163,7 +170,7 @@
       <button id="loopPlay"></button><button id="loopRec"></button><button id="loopUndo">Undo take</button>
       <label>BPM <input type="number" id="loopBpm" min="40" max="200" style="width:64px;font:inherit"></label>
       <label>Length <select id="loopBars">${[1, 2, 4, 8].map(n => `<option value="${n}">${n} bar${n > 1 ? "s" : ""}</option>`).join("")}</select></label>
-      <button id="loopQuant">Snap to beat</button><button id="loopClick">Metronome</button>
+      <button id="loopJet">⚡ Jet Set sound</button><button id="loopQuant">Snap to beat</button><button id="loopClick">Metronome</button>
     </div>
     <p class="row" style="font-size:13px;color:#b7b1e8">Just play for free play. To loop: tap a track, press Record, play after the 4 clicks. Akai pads are drums.</p>
     <div id="loopTracks"></div>
@@ -176,6 +183,7 @@
     $("loopRec").textContent = recording ? "● Stop recording" : "● Record";
     $("loopRec").className = recording ? "rec" : "";
     $("loopBpm").value = state.bpm; $("loopBars").value = state.bars;
+    $("loopJet").className = state.tracks[selected].sound === "jet" ? "on" : "";
     $("loopQuant").className = state.quantize ? "on" : "";
     $("loopClick").className = state.click ? "on" : "";
     $("loopAdd").hidden = state.tracks.length >= 8;
@@ -225,6 +233,11 @@
     e.target.blur(); save(); render();
   };
   $("loopBars").onchange = e => { state.bars = Number(e.target.value); e.target.blur(); save(); render(); };
+  $("loopJet").onclick = () => { // switch the chosen track between Jet Set and piano
+    const track = state.tracks[selected];
+    track.sound = track.sound === "jet" ? "piano" : "jet";
+    save(); render();
+  };
   $("loopQuant").onclick = () => { state.quantize = !state.quantize; save(); render(); };
   $("loopClick").onclick = () => { state.click = !state.click; save(); render(); };
   $("loopAdd").onclick = () => {

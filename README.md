@@ -27,6 +27,7 @@ No Akai handy? Click the on-screen keys, or type `A W S E D F T G Y H U J K`.
 Press **Looper** on the home screen.
 - Play any time for free play.
 - Tap a track, press **Record**, and play after the 4 clicks. It keeps looping and adding notes until you stop recording.
+- **Jet Set sound** switches the chosen track to a funky synth; hit keys harder for a brighter "wow".
 - Each track has its own sound, mute and clear. Up to 8 tracks, 1 to 8 bars.
 - The Akai pads play drums.
 
